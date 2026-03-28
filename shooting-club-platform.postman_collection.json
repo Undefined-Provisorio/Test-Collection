@@ -1,0 +1,2091 @@
+{
+  "info": {
+    "name": "Shooting Club Platform",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "API collection for the Shooting Club Management Platform covering Identity Service, Platform Service, and Member Service.\n\n⚠️ Run Identity > Auth > Login first to populate {{access_token}} before executing any authenticated requests.\n\nSetup instructions:\n1. Disable SSL verification in Postman: Settings > General > SSL certificate verification OFF (required for .local hosts)\n2. Run Identity > Auth > Login first — this sets {{access_token}}, {{refresh_token}}, and {{user_id}}\n3. Run Identity > Auth > Service Token to populate {{service_token}} for internal/routing endpoints\n4. Within each folder, run requests in the listed order — later requests depend on variables set by earlier ones (e.g. Create Member sets {{member_id}} used by Add Licence)\n\nAll successful responses use the envelope {\"data\": {...}} or {\"data\": [...], \"meta\": {...}}.\nErrors use {\"error\": {\"code\": \"...\", \"message\": \"...\"}}."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "identity_url",
+      "value": "https://identity.local",
+      "type": "string"
+    },
+    {
+      "key": "platform_url",
+      "value": "https://platform.local",
+      "type": "string"
+    },
+    {
+      "key": "member_url",
+      "value": "https://member.local",
+      "type": "string"
+    },
+    {
+      "key": "access_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "refresh_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "service_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "club_id",
+      "value": "club_admin",
+      "type": "string"
+    },
+    {
+      "key": "user_id",
+      "value": "usr_admin",
+      "type": "string"
+    },
+    {
+      "key": "member_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "licence_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "document_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "invitation_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "role_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "key_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "new_club_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Identity Service",
+      "item": [
+        {
+          "name": "Auth",
+          "item": [
+            {
+              "name": "Login",
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"admin@shootingclub.pt\",\n  \"password\": \"Admin1234!\",\n  \"clubId\": \"club_admin\"\n}"
+                },
+                "url": {
+                  "raw": "{{identity_url}}/api/v1/auth/login",
+                  "host": ["{{identity_url}}"],
+                  "path": ["api", "v1", "auth", "login"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test(\"Response has data envelope\", function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json).to.have.property(\"data\");",
+                      "});",
+                      "",
+                      "pm.test(\"Set auth tokens and user_id\", function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.data).to.have.property(\"accessToken\");",
+                      "    pm.expect(json.data).to.have.property(\"refreshToken\");",
+                      "    pm.collectionVariables.set(\"access_token\", json.data.accessToken);",
+                      "    pm.collectionVariables.set(\"refresh_token\", json.data.refreshToken);",
+                      "    if (json.data.userId) {",
+                      "        pm.collectionVariables.set(\"user_id\", json.data.userId);",
+                      "    }",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Refresh Token",
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"refreshToken\": \"{{refresh_token}}\",\n  \"clubId\": \"club_admin\"\n}"
+                },
+                "url": {
+                  "raw": "{{identity_url}}/api/v1/auth/refresh",
+                  "host": ["{{identity_url}}"],
+                  "path": ["api", "v1", "auth", "refresh"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test(\"Update access_token and refresh_token\", function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.data).to.have.property(\"accessToken\");",
+                      "    pm.expect(json.data).to.have.property(\"refreshToken\");",
+                      "    pm.collectionVariables.set(\"access_token\", json.data.accessToken);",
+                      "    pm.collectionVariables.set(\"refresh_token\", json.data.refreshToken);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Service Token",
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"clientId\": \"svc_identity_service\",\n  \"clientSecret\": \"dev-secret\"\n}"
+                },
+                "url": {
+                  "raw": "{{identity_url}}/api/v1/auth/service-token",
+                  "host": ["{{identity_url}}"],
+                  "path": ["api", "v1", "auth", "service-token"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "",
+                      "pm.test(\"Set service_token\", function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.data).to.have.property(\"accessToken\");",
+                      "    pm.collectionVariables.set(\"service_token\", json.data.accessToken);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Logout",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{identity_url}}/api/v1/auth/logout",
+                  "host": ["{{identity_url}}"],
+                  "path": ["api", "v1", "auth", "logout"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "JWKS",
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{identity_url}}/.well-known/jwks.json",
+                  "host": ["{{identity_url}}"],
+                  "path": [".well-known", "jwks.json"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Users",
+          "item": [
+            {
+              "name": "Get User",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{identity_url}}/api/v1/users/{{user_id}}",
+                  "host": ["{{identity_url}}"],
+                  "path": ["api", "v1", "users", "{{user_id}}"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "List Users",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{identity_url}}/api/v1/users?page=1&size=20",
+                  "host": ["{{identity_url}}"],
+                  "path": ["api", "v1", "users"],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "size",
+                      "value": "20"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Update User Status",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"active\"\n}"
+                },
+                "url": {
+                  "raw": "{{identity_url}}/api/v1/users/{{user_id}}/status",
+                  "host": ["{{identity_url}}"],
+                  "path": ["api", "v1", "users", "{{user_id}}", "status"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Data Export",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{identity_url}}/api/v1/users/{{user_id}}/data-export",
+                  "host": ["{{identity_url}}"],
+                  "path": ["api", "v1", "users", "{{user_id}}", "data-export"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Roles",
+          "item": [
+            {
+              "name": "List Roles",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{identity_url}}/api/v1/clubs/{{club_id}}/roles",
+                  "host": ["{{identity_url}}"],
+                  "path": ["api", "v1", "clubs", "{{club_id}}", "roles"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Create Role",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"test_ranger\",\n  \"description\": \"Test range officer role\",\n  \"permissions\": [\"range:book\"]\n}"
+                },
+                "url": {
+                  "raw": "{{identity_url}}/api/v1/clubs/{{club_id}}/roles",
+                  "host": ["{{identity_url}}"],
+                  "path": ["api", "v1", "clubs", "{{club_id}}", "roles"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 201\", function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "",
+                      "pm.test(\"Set role_id\", function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.data).to.have.property(\"id\");",
+                      "    pm.collectionVariables.set(\"role_id\", json.data.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Assign Permissions",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"permissions\": [\"member:read\", \"range:book\"]\n}"
+                },
+                "url": {
+                  "raw": "{{identity_url}}/api/v1/clubs/{{club_id}}/roles/{{role_id}}/permissions",
+                  "host": ["{{identity_url}}"],
+                  "path": ["api", "v1", "clubs", "{{club_id}}", "roles", "{{role_id}}", "permissions"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Delete Role",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{identity_url}}/api/v1/clubs/{{club_id}}/roles/{{role_id}}",
+                  "host": ["{{identity_url}}"],
+                  "path": ["api", "v1", "clubs", "{{club_id}}", "roles", "{{role_id}}"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Invitations",
+          "item": [
+            {
+              "name": "Create Invitation",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"newmember@example.com\",\n  \"clubId\": \"club_admin\",\n  \"roleId\": \"role_member\"\n}"
+                },
+                "url": {
+                  "raw": "{{identity_url}}/api/v1/invitations",
+                  "host": ["{{identity_url}}"],
+                  "path": ["api", "v1", "invitations"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 201\", function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "",
+                      "pm.test(\"Set invitation_id\", function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.data).to.have.property(\"id\");",
+                      "    pm.collectionVariables.set(\"invitation_id\", json.data.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "List Invitations",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{identity_url}}/api/v1/invitations?clubId={{club_id}}",
+                  "host": ["{{identity_url}}"],
+                  "path": ["api", "v1", "invitations"],
+                  "query": [
+                    {
+                      "key": "clubId",
+                      "value": "{{club_id}}"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Accept Invitation",
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"REPLACE_WITH_INVITATION_TOKEN\"\n}"
+                },
+                "url": {
+                  "raw": "{{identity_url}}/api/v1/invitations/{{invitation_id}}/accept",
+                  "host": ["{{identity_url}}"],
+                  "path": ["api", "v1", "invitations", "{{invitation_id}}", "accept"]
+                },
+                "description": "Replace token with value from invitation email or DB"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Activate Invitation",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{identity_url}}/api/v1/invitations/{{invitation_id}}/activate",
+                  "host": ["{{identity_url}}"],
+                  "path": ["api", "v1", "invitations", "{{invitation_id}}", "activate"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Consent",
+          "item": [
+            {
+              "name": "Grant Consent",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"type\": \"marketing\",\n  \"granted\": true\n}"
+                },
+                "url": {
+                  "raw": "{{identity_url}}/api/v1/consent",
+                  "host": ["{{identity_url}}"],
+                  "path": ["api", "v1", "consent"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "List Consents",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{identity_url}}/api/v1/consent",
+                  "host": ["{{identity_url}}"],
+                  "path": ["api", "v1", "consent"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Withdraw Consent",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{identity_url}}/api/v1/consent/marketing",
+                  "host": ["{{identity_url}}"],
+                  "path": ["api", "v1", "consent", "marketing"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Platform Service",
+      "item": [
+        {
+          "name": "Clubs",
+          "item": [
+            {
+              "name": "Create Club",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Clube Teste\",\n  \"slug\": \"clube-teste\",\n  \"contactEmail\": \"teste@clube.pt\",\n  \"countryCode\": \"PT\"\n}"
+                },
+                "url": {
+                  "raw": "{{platform_url}}/api/v1/clubs",
+                  "host": ["{{platform_url}}"],
+                  "path": ["api", "v1", "clubs"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 201\", function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "",
+                      "pm.test(\"Set new_club_id\", function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.data).to.have.property(\"id\");",
+                      "    pm.collectionVariables.set(\"new_club_id\", json.data.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "List Clubs",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{platform_url}}/api/v1/clubs?page=1&size=20",
+                  "host": ["{{platform_url}}"],
+                  "path": ["api", "v1", "clubs"],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "size",
+                      "value": "20"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Get Club",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{platform_url}}/api/v1/clubs/{{club_id}}",
+                  "host": ["{{platform_url}}"],
+                  "path": ["api", "v1", "clubs", "{{club_id}}"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Update Club",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"contactEmail\": \"admin-updated@shootingclub.pt\"\n}"
+                },
+                "url": {
+                  "raw": "{{platform_url}}/api/v1/clubs/{{club_id}}",
+                  "host": ["{{platform_url}}"],
+                  "path": ["api", "v1", "clubs", "{{club_id}}"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Update Club Status",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"active\"\n}"
+                },
+                "url": {
+                  "raw": "{{platform_url}}/api/v1/clubs/{{new_club_id}}/status",
+                  "host": ["{{platform_url}}"],
+                  "path": ["api", "v1", "clubs", "{{new_club_id}}", "status"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Delete Club",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{platform_url}}/api/v1/clubs/{{new_club_id}}",
+                  "host": ["{{platform_url}}"],
+                  "path": ["api", "v1", "clubs", "{{new_club_id}}"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Subscriptions",
+          "item": [
+            {
+              "name": "Get Subscription",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{platform_url}}/api/v1/clubs/{{club_id}}/subscription",
+                  "host": ["{{platform_url}}"],
+                  "path": ["api", "v1", "clubs", "{{club_id}}", "subscription"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Set Subscription",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"tier\": \"standard\"\n}"
+                },
+                "url": {
+                  "raw": "{{platform_url}}/api/v1/clubs/{{club_id}}/subscription",
+                  "host": ["{{platform_url}}"],
+                  "path": ["api", "v1", "clubs", "{{club_id}}", "subscription"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Subscription History",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{platform_url}}/api/v1/clubs/{{club_id}}/subscription/history",
+                  "host": ["{{platform_url}}"],
+                  "path": ["api", "v1", "clubs", "{{club_id}}", "subscription", "history"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Usage",
+          "item": [
+            {
+              "name": "Usage Summary",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{platform_url}}/api/v1/usage/clubs/{{club_id}}",
+                  "host": ["{{platform_url}}"],
+                  "path": ["api", "v1", "usage", "clubs", "{{club_id}}"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Usage Events",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{platform_url}}/api/v1/usage/clubs/{{club_id}}/events?page=1&size=20",
+                  "host": ["{{platform_url}}"],
+                  "path": ["api", "v1", "usage", "clubs", "{{club_id}}", "events"],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "size",
+                      "value": "20"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Encryption Keys",
+          "item": [
+            {
+              "name": "Generate Key",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}"
+                },
+                "url": {
+                  "raw": "{{platform_url}}/api/v1/clubs/{{club_id}}/encryption-keys",
+                  "host": ["{{platform_url}}"],
+                  "path": ["api", "v1", "clubs", "{{club_id}}", "encryption-keys"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 201\", function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "",
+                      "pm.test(\"Set key_id\", function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.data).to.have.property(\"id\");",
+                      "    pm.collectionVariables.set(\"key_id\", json.data.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "List Keys",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{platform_url}}/api/v1/clubs/{{club_id}}/encryption-keys",
+                  "host": ["{{platform_url}}"],
+                  "path": ["api", "v1", "clubs", "{{club_id}}", "encryption-keys"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Get Active Key",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{platform_url}}/api/v1/clubs/{{club_id}}/encryption-keys/active",
+                  "host": ["{{platform_url}}"],
+                  "path": ["api", "v1", "clubs", "{{club_id}}", "encryption-keys", "active"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Rotate Key",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{platform_url}}/api/v1/clubs/{{club_id}}/encryption-keys/{{key_id}}/rotate",
+                  "host": ["{{platform_url}}"],
+                  "path": ["api", "v1", "clubs", "{{club_id}}", "encryption-keys", "{{key_id}}", "rotate"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Revoke Key",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{platform_url}}/api/v1/clubs/{{club_id}}/encryption-keys/{{key_id}}/revoke",
+                  "host": ["{{platform_url}}"],
+                  "path": ["api", "v1", "clubs", "{{club_id}}", "encryption-keys", "{{key_id}}", "revoke"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Routing",
+          "item": [
+            {
+              "name": "Get Route",
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{service_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{platform_url}}/api/v1/routing/{{club_id}}",
+                  "host": ["{{platform_url}}"],
+                  "path": ["api", "v1", "routing", "{{club_id}}"]
+                },
+                "description": "Requires service token"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Upsert Route",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"dataSourceUrl\": \"jdbc:postgresql://app-postgresql.postgres.svc.cluster.local:5432/member_service\",\n  \"schema\": \"public\"\n}"
+                },
+                "url": {
+                  "raw": "{{platform_url}}/api/v1/routing/{{club_id}}",
+                  "host": ["{{platform_url}}"],
+                  "path": ["api", "v1", "routing", "{{club_id}}"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "List Routes",
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{service_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{platform_url}}/api/v1/routing",
+                  "host": ["{{platform_url}}"],
+                  "path": ["api", "v1", "routing"]
+                },
+                "description": "Requires service token"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Member Service",
+      "item": [
+        {
+          "name": "Members",
+          "item": [
+            {
+              "name": "Create Member",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"userId\": \"usr_admin\",\n  \"firstName\": \"Admin\",\n  \"lastName\": \"User\",\n  \"dateOfBirth\": \"1985-06-15\",\n  \"nationality\": \"Portuguesa\",\n  \"phoneNumber\": \"+351900000000\",\n  \"addressLine1\": \"Rua da Administração, 1\",\n  \"city\": \"Lisboa\",\n  \"postalCode\": \"1000-001\",\n  \"country\": \"Portugal\",\n  \"membershipStatus\": \"active\",\n  \"membershipStartDate\": \"2024-01-01\"\n}"
+                },
+                "url": {
+                  "raw": "{{member_url}}/api/v1/clubs/{{club_id}}/members",
+                  "host": ["{{member_url}}"],
+                  "path": ["api", "v1", "clubs", "{{club_id}}", "members"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 201\", function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "",
+                      "pm.test(\"Set member_id\", function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.data).to.have.property(\"id\");",
+                      "    pm.collectionVariables.set(\"member_id\", json.data.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "List Members",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{member_url}}/api/v1/clubs/{{club_id}}/members?page=1&size=20",
+                  "host": ["{{member_url}}"],
+                  "path": ["api", "v1", "clubs", "{{club_id}}", "members"],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "size",
+                      "value": "20"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Get Member",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{member_url}}/api/v1/clubs/{{club_id}}/members/{{member_id}}",
+                  "host": ["{{member_url}}"],
+                  "path": ["api", "v1", "clubs", "{{club_id}}", "members", "{{member_id}}"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Get My Profile",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{member_url}}/api/v1/members/me",
+                  "host": ["{{member_url}}"],
+                  "path": ["api", "v1", "members", "me"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Update Member",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"firstName\": \"Admin\",\n  \"lastName\": \"User\",\n  \"phoneNumber\": \"+351900000001\",\n  \"addressLine1\": \"Rua da Administração, 2\",\n  \"city\": \"Lisboa\",\n  \"postalCode\": \"1000-001\",\n  \"country\": \"Portugal\"\n}"
+                },
+                "url": {
+                  "raw": "{{member_url}}/api/v1/clubs/{{club_id}}/members/{{member_id}}",
+                  "host": ["{{member_url}}"],
+                  "path": ["api", "v1", "clubs", "{{club_id}}", "members", "{{member_id}}"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Update Membership Status",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"active\"\n}"
+                },
+                "url": {
+                  "raw": "{{member_url}}/api/v1/clubs/{{club_id}}/members/{{member_id}}/status",
+                  "host": ["{{member_url}}"],
+                  "path": ["api", "v1", "clubs", "{{club_id}}", "members", "{{member_id}}", "status"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Delete Member",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{member_url}}/api/v1/clubs/{{club_id}}/members/{{member_id}}",
+                  "host": ["{{member_url}}"],
+                  "path": ["api", "v1", "clubs", "{{club_id}}", "members", "{{member_id}}"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Licences",
+          "item": [
+            {
+              "name": "Add Licence",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"licenceNumber\": \"LIC-PSP-2024-001\",\n  \"licenceType\": \"B1\",\n  \"issuingAuthority\": \"PSP Lisboa\",\n  \"issueDate\": \"2024-01-15\",\n  \"expiryDate\": \"2027-01-15\",\n  \"status\": \"valid\"\n}"
+                },
+                "url": {
+                  "raw": "{{member_url}}/api/v1/members/{{member_id}}/licences",
+                  "host": ["{{member_url}}"],
+                  "path": ["api", "v1", "members", "{{member_id}}", "licences"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 201\", function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "",
+                      "pm.test(\"Set licence_id\", function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.data).to.have.property(\"id\");",
+                      "    pm.collectionVariables.set(\"licence_id\", json.data.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "List Licences",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{member_url}}/api/v1/members/{{member_id}}/licences",
+                  "host": ["{{member_url}}"],
+                  "path": ["api", "v1", "members", "{{member_id}}", "licences"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Get Licence",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{member_url}}/api/v1/members/{{member_id}}/licences/{{licence_id}}",
+                  "host": ["{{member_url}}"],
+                  "path": ["api", "v1", "members", "{{member_id}}", "licences", "{{licence_id}}"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Update Licence",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"valid\",\n  \"expiryDate\": \"2028-01-15\"\n}"
+                },
+                "url": {
+                  "raw": "{{member_url}}/api/v1/members/{{member_id}}/licences/{{licence_id}}",
+                  "host": ["{{member_url}}"],
+                  "path": ["api", "v1", "members", "{{member_id}}", "licences", "{{licence_id}}"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Delete Licence",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{member_url}}/api/v1/members/{{member_id}}/licences/{{licence_id}}",
+                  "host": ["{{member_url}}"],
+                  "path": ["api", "v1", "members", "{{member_id}}", "licences", "{{licence_id}}"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Documents",
+          "item": [
+            {
+              "name": "Upload Document",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": ""
+                    },
+                    {
+                      "key": "documentType",
+                      "value": "identity_card",
+                      "type": "text"
+                    },
+                    {
+                      "key": "description",
+                      "value": "Bilhete de Identidade",
+                      "type": "text"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{member_url}}/api/v1/members/{{member_id}}/documents",
+                  "host": ["{{member_url}}"],
+                  "path": ["api", "v1", "members", "{{member_id}}", "documents"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 201\", function () {",
+                      "    pm.response.to.have.status(201);",
+                      "});",
+                      "",
+                      "pm.test(\"Set document_id\", function () {",
+                      "    var json = pm.response.json();",
+                      "    pm.expect(json.data).to.have.property(\"id\");",
+                      "    pm.collectionVariables.set(\"document_id\", json.data.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "List Documents",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{member_url}}/api/v1/members/{{member_id}}/documents",
+                  "host": ["{{member_url}}"],
+                  "path": ["api", "v1", "members", "{{member_id}}", "documents"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Get Document",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{member_url}}/api/v1/members/{{member_id}}/documents/{{document_id}}",
+                  "host": ["{{member_url}}"],
+                  "path": ["api", "v1", "members", "{{member_id}}", "documents", "{{document_id}}"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Download Document",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{member_url}}/api/v1/members/{{member_id}}/documents/{{document_id}}/download",
+                  "host": ["{{member_url}}"],
+                  "path": ["api", "v1", "members", "{{member_id}}", "documents", "{{document_id}}", "download"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Verify Document",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}"
+                },
+                "url": {
+                  "raw": "{{member_url}}/api/v1/members/{{member_id}}/documents/{{document_id}}/verify",
+                  "host": ["{{member_url}}"],
+                  "path": ["api", "v1", "members", "{{member_id}}", "documents", "{{document_id}}", "verify"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Delete Document",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{member_url}}/api/v1/members/{{member_id}}/documents/{{document_id}}",
+                  "host": ["{{member_url}}"],
+                  "path": ["api", "v1", "members", "{{member_id}}", "documents", "{{document_id}}"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Data Export",
+          "item": [
+            {
+              "name": "Export Member Data",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{member_url}}/api/v1/members/{{member_id}}/data-export",
+                  "host": ["{{member_url}}"],
+                  "path": ["api", "v1", "members", "{{member_id}}", "data-export"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Internal — Get User Members",
+              "request": {
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{service_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{member_url}}/api/v1/internal/users/{{user_id}}/members",
+                  "host": ["{{member_url}}"],
+                  "path": ["api", "v1", "internal", "users", "{{user_id}}", "members"]
+                },
+                "description": "Requires service token (set via Identity > Auth > Service Token)"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status code is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
