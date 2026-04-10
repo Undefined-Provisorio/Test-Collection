@@ -4,8 +4,9 @@
 # What this does:
 #   1. Creates the global admin club in Platform Service DB
 #   2. Creates the global admin user + membership in Identity Service DB
-#   3. Extends role_global_admin with all missing permissions
-#   4. Registers service credentials for inter-service auth (platform, member)
+#   3. Registers service credentials for inter-service auth (platform, member)
+#
+# Note: role_global_admin permissions are now seeded via Liquibase migrations 003/004.
 #
 # Usage:
 #   ./scripts/bootstrap.sh
@@ -73,32 +74,7 @@ VALUES ('mem_admin', 'usr_admin', 'club_admin', 'role_global_admin', 'active')
 ON CONFLICT (id) DO NOTHING;
 "
 
-# --- 4. Identity DB: extend role_global_admin permissions ---
-# The seed data only includes billing/lifecycle perms. These are missing:
-# club:read, club:write  — needed by Platform Service GET/PATCH/DELETE endpoints
-# encryption:manage      — needed by Platform Service encryption-keys endpoints
-# routing:manage         — needed by Platform Service routing endpoints
-# member:read/write      — needed by Member Service endpoints
-log "Extending role_global_admin permissions..."
-pg identity_service "
-INSERT INTO permissions (id, code, description) VALUES
-  ('perm_club_read',         'club:read',         'Read club details'),
-  ('perm_club_write',        'club:write',         'Update club details and status'),
-  ('perm_encryption_manage', 'encryption:manage',  'Manage club encryption keys'),
-  ('perm_routing_manage',    'routing:manage',     'Manage data source routing')
-ON CONFLICT (code) DO NOTHING;
-
-INSERT INTO role_permissions (role_id, permission_id) VALUES
-  ('role_global_admin', 'perm_club_read'),
-  ('role_global_admin', 'perm_club_write'),
-  ('role_global_admin', 'perm_encryption_manage'),
-  ('role_global_admin', 'perm_routing_manage'),
-  ('role_global_admin', 'perm_member_read'),
-  ('role_global_admin', 'perm_member_write')
-ON CONFLICT DO NOTHING;
-"
-
-# --- 5. Identity DB: register service credentials ---
+# --- 4. Identity DB: register service credentials ---
 # Services that call other services need a client_id + client_secret registered here.
 # The secret is Argon2id-hashed (same parameters as user passwords).
 # After registering, add SERVICE_CLIENT_ID + SERVICE_CLIENT_SECRET to the caller's k8s Secret.

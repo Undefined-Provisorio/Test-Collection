@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# get_token.sh — Login and print access + refresh tokens.
+# get_token.sh — Two-step login and print access + refresh tokens.
+#
+# Step 1: POST /api/v1/auth/login  {email, password}  → pre-auth token + clubs
+# Step 2: POST /api/v1/auth/select-club  {clubId}     → access + refresh tokens
 #
 # Usage:
 #   ./scripts/get_token.sh                                          # admin defaults
 #   ./scripts/get_token.sh user01@shootingclub.pt User01Pass! club_admin
 #   ./scripts/get_token.sh --export                                 # prints export statements (source-able)
-#   ./scripts/get_token.sh --raw                                    # prints full JSON
+#   ./scripts/get_token.sh --raw                                    # prints full JSON from select-club
 #   ./scripts/get_token.sh --jwt                                    # also decode JWT payload
 #   ./scripts/get_token.sh user01@x.pt Pass1! club_admin --jwt
 
@@ -30,30 +33,51 @@ done
 [[ ${#POSITIONAL[@]} -ge 2 ]] && PASSWORD="${POSITIONAL[1]}"
 [[ ${#POSITIONAL[@]} -ge 3 ]] && CLUB_ID="${POSITIONAL[2]}"
 
-# Write JSON to a temp file to avoid shell escaping issues with special chars (e.g. !)
-BODY_FILE=$(mktemp /tmp/login_body.XXXXXX.json)
+BODY_FILE=$(mktemp -t login_body)
 trap 'rm -f "$BODY_FILE"' EXIT
+
+# --- Step 1: credentials → pre-auth token ---
 
 python3 -c "
 import json, sys
-print(json.dumps({'email': sys.argv[1], 'password': sys.argv[2], 'clubId': sys.argv[3]}))
-" "$EMAIL" "$PASSWORD" "$CLUB_ID" > "$BODY_FILE"
+print(json.dumps({'email': sys.argv[1], 'password': sys.argv[2]}))
+" "$EMAIL" "$PASSWORD" > "$BODY_FILE"
 
-RESPONSE=$(curl -s -k -X POST "$IDENTITY_URL/api/v1/auth/login" \
+STEP1=$(curl -s -k -X POST "$IDENTITY_URL/api/v1/auth/login" \
   -H "Content-Type: application/json" \
   -d @"$BODY_FILE")
 
-# Check for error
-ERROR=$(echo "$RESPONSE" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('error',{}).get('message',''))" 2>/dev/null)
+ERROR=$(echo "$STEP1" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('error',{}).get('message',''))" 2>/dev/null)
 if [[ -n "$ERROR" ]]; then
-  echo "ERROR: $ERROR" >&2
-  echo "Full response: $RESPONSE" >&2
+  echo "ERROR (login): $ERROR" >&2
+  echo "Full response: $STEP1" >&2
   exit 1
 fi
 
-ACCESS_TOKEN=$(echo "$RESPONSE" | python3 -c "import sys,json; print(json.load(sys.stdin)['data']['accessToken'])")
-REFRESH_TOKEN=$(echo "$RESPONSE" | python3 -c "import sys,json; print(json.load(sys.stdin)['data'].get('refreshToken',''))")
-EXPIRES_IN=$(echo "$RESPONSE" | python3 -c "import sys,json; print(json.load(sys.stdin)['data'].get('expiresIn',''))")
+PRE_AUTH_TOKEN=$(echo "$STEP1" | python3 -c "import sys,json; print(json.load(sys.stdin)['data']['preAuthToken'])")
+
+# --- Step 2: pre-auth token + club → full tokens ---
+
+python3 -c "
+import json, sys
+print(json.dumps({'clubId': sys.argv[1]}))
+" "$CLUB_ID" > "$BODY_FILE"
+
+STEP2=$(curl -s -k -X POST "$IDENTITY_URL/api/v1/auth/select-club" \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $PRE_AUTH_TOKEN" \
+  -d @"$BODY_FILE")
+
+ERROR=$(echo "$STEP2" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('error',{}).get('message',''))" 2>/dev/null)
+if [[ -n "$ERROR" ]]; then
+  echo "ERROR (select-club): $ERROR" >&2
+  echo "Full response: $STEP2" >&2
+  exit 1
+fi
+
+ACCESS_TOKEN=$(echo "$STEP2" | python3 -c "import sys,json; print(json.load(sys.stdin)['data']['accessToken'])")
+REFRESH_TOKEN=$(echo "$STEP2" | python3 -c "import sys,json; print(json.load(sys.stdin)['data'].get('refreshToken',''))")
+EXPIRES_IN=$(echo "$STEP2" | python3 -c "import sys,json; print(json.load(sys.stdin)['data'].get('expiresIn',''))")
 
 case "$MODE" in
   --export)
@@ -61,7 +85,7 @@ case "$MODE" in
     echo "export REFRESH_TOKEN='$REFRESH_TOKEN'"
     ;;
   --raw)
-    echo "$RESPONSE" | python3 -m json.tool
+    echo "$STEP2" | python3 -m json.tool
     ;;
   --jwt)
     echo "access_token:  $ACCESS_TOKEN"

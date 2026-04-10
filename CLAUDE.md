@@ -11,12 +11,13 @@ Test-Collection/
 ├── CLAUDE.md                                   ← this file
 ├── shooting-club-platform.postman_collection.json  ← 59-request Postman collection
 └── scripts/
-    ├── bootstrap.sh      ← first-time cluster setup (idempotent)
-    ├── get_token.sh      ← login + print/export tokens
-    ├── create_user.sh    ← full invitation → accept flow
-    ├── decode_token.sh   ← JWT decoder (no signature check)
-    ├── smoke_test.sh     ← quick health check of all endpoints
-    └── db.sh             ← psql shorthand against cluster DBs
+    ├── bootstrap.sh            ← first-time cluster setup (idempotent)
+    ├── get_token.sh            ← login + print/export tokens
+    ├── create_user.sh          ← invitation → token → accept flow (email required)
+    ├── add_members_to_club.sh  ← direct user creation + manual activation (no email)
+    ├── decode_token.sh         ← JWT decoder (no signature check)
+    ├── smoke_test.sh           ← quick health check of all endpoints
+    └── db.sh                   ← psql shorthand against cluster DBs
 ```
 
 ---
@@ -61,11 +62,23 @@ Default admin: `admin@shootingclub.pt` / `Admin1234!`
 ./scripts/get_token.sh email pass club --jwt  # also decode payload
 ```
 
-### 3. Create a user
+### 3. Create a user (invitation flow — email required)
 
 ```bash
 ./scripts/create_user.sh user02@shootingclub.pt User02Pass! club_admin role_member
 ```
+
+### 3b. Create users and add to club (direct flow — no email needed)
+
+Uses `POST /api/v1/users` + manual activation. Good for walk-in members at the front desk.
+
+```bash
+./scripts/add_members_to_club.sh                          # defaults: club_admin, role_member
+./scripts/add_members_to_club.sh --club my_club_id        # specific club
+./scripts/add_members_to_club.sh --club my_club --role role_club_admin
+```
+
+Flow: create users (status=pending) → activate → invite (auto-resolved by email, no token exchange) → admin activates membership → verify login.
 
 ### 4. Smoke test everything
 

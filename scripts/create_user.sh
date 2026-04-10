@@ -28,29 +28,37 @@ ROLE_ID="${4:-role_member}"
 
 log() { echo "==> $*"; }
 
-# Write JSON to temp files (avoids shell escaping issues with ! in passwords)
-tmpfile() { mktemp /tmp/scp_body.XXXXXX.json; }
-ADMIN_LOGIN=$(tmpfile)
-INVITE_BODY=$(tmpfile)
-ACCEPT_BODY=$(tmpfile)
-trap 'rm -f "$ADMIN_LOGIN" "$INVITE_BODY" "$ACCEPT_BODY"' EXIT
+tmpfile() { mktemp -t scp_body; }
+BODY1=$(tmpfile)
+BODY2=$(tmpfile)
+BODY3=$(tmpfile)
+trap 'rm -f "$BODY1" "$BODY2" "$BODY3"' EXIT
 
-# --- 1. Login as admin ---
+# --- 1. Admin login (two-step) ---
 log "Logging in as admin ($ADMIN_EMAIL)..."
-python3 -c "
-import json, sys
-print(json.dumps({'email': sys.argv[1], 'password': sys.argv[2], 'clubId': sys.argv[3]}))
-" "$ADMIN_EMAIL" "$ADMIN_PASSWORD" "$ADMIN_CLUB" > "$ADMIN_LOGIN"
 
-LOGIN_RESP=$(curl -s -k -X POST "$IDENTITY_URL/api/v1/auth/login" \
-  -H "Content-Type: application/json" -d @"$ADMIN_LOGIN")
+python3 -c "import json,sys; print(json.dumps({'email':sys.argv[1],'password':sys.argv[2]}))" \
+  "$ADMIN_EMAIL" "$ADMIN_PASSWORD" > "$BODY1"
 
-ADMIN_TOKEN=$(echo "$LOGIN_RESP" | python3 -c "
-import sys, json
-d = json.load(sys.stdin)
-if 'error' in d:
-    print('LOGIN_ERROR: ' + d['error']['message'], file=sys.stderr)
-    sys.exit(1)
+STEP1=$(curl -s -k -X POST "$IDENTITY_URL/api/v1/auth/login" \
+  -H "Content-Type: application/json" -d @"$BODY1")
+
+PRE_AUTH=$(echo "$STEP1" | python3 -c "
+import sys,json; d=json.load(sys.stdin)
+if 'error' in d: print('LOGIN_ERROR: '+d['error']['message'],file=sys.stderr); sys.exit(1)
+print(d['data']['preAuthToken'])
+")
+
+python3 -c "import json,sys; print(json.dumps({'clubId':sys.argv[1]}))" "$ADMIN_CLUB" > "$BODY1"
+
+STEP2=$(curl -s -k -X POST "$IDENTITY_URL/api/v1/auth/select-club" \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $PRE_AUTH" \
+  -d @"$BODY1")
+
+ADMIN_TOKEN=$(echo "$STEP2" | python3 -c "
+import sys,json; d=json.load(sys.stdin)
+if 'error' in d: print('SELECT_CLUB_ERROR: '+d['error']['message'],file=sys.stderr); sys.exit(1)
 print(d['data']['accessToken'])
 ")
 
@@ -59,21 +67,18 @@ log "Admin token obtained."
 # --- 2. Create invitation ---
 log "Creating invitation for $NEW_EMAIL (club=$CLUB_ID, role=$ROLE_ID)..."
 python3 -c "
-import json, sys
-print(json.dumps({'email': sys.argv[1], 'clubId': sys.argv[2], 'roleId': sys.argv[3]}))
-" "$NEW_EMAIL" "$CLUB_ID" "$ROLE_ID" > "$INVITE_BODY"
+import json,sys
+print(json.dumps({'email':sys.argv[1],'clubId':sys.argv[2],'roleId':sys.argv[3]}))
+" "$NEW_EMAIL" "$CLUB_ID" "$ROLE_ID" > "$BODY2"
 
 INVITE_RESP=$(curl -s -k -X POST "$IDENTITY_URL/api/v1/invitations" \
   -H "Authorization: Bearer $ADMIN_TOKEN" \
   -H "Content-Type: application/json" \
-  -d @"$INVITE_BODY")
+  -d @"$BODY2")
 
 INVITE_ID=$(echo "$INVITE_RESP" | python3 -c "
-import sys, json
-d = json.load(sys.stdin)
-if 'error' in d:
-    print('INVITE_ERROR: ' + d['error']['message'], file=sys.stderr)
-    sys.exit(1)
+import sys,json; d=json.load(sys.stdin)
+if 'error' in d: print('INVITE_ERROR: '+d['error']['message'],file=sys.stderr); sys.exit(1)
 print(d['data']['id'])
 ")
 
@@ -82,7 +87,7 @@ log "Invitation created: $INVITE_ID"
 # --- 3. Find the raw token in identity-service logs ---
 # StubEmailService logs: [STUB EMAIL] Invite to <email> for club '<club>' — token: <raw_token>
 log "Reading invitation token from identity-service pod logs..."
-sleep 1  # brief wait for log to flush
+sleep 1
 
 RAW_TOKEN=$(kubectl logs -n shooting-club deployment/identity-service --tail=200 2>/dev/null \
   | grep "STUB EMAIL.*$NEW_EMAIL" \
@@ -103,49 +108,56 @@ log "Token found: ${RAW_TOKEN:0:20}..."
 # --- 4. Accept invitation ---
 log "Accepting invitation to create user account..."
 python3 -c "
-import json, sys
-print(json.dumps({'token': sys.argv[1], 'email': sys.argv[2], 'password': sys.argv[3]}))
-" "$RAW_TOKEN" "$NEW_EMAIL" "$NEW_PASSWORD" > "$ACCEPT_BODY"
+import json,sys
+print(json.dumps({'token':sys.argv[1],'email':sys.argv[2],'password':sys.argv[3]}))
+" "$RAW_TOKEN" "$NEW_EMAIL" "$NEW_PASSWORD" > "$BODY3"
 
 ACCEPT_RESP=$(curl -s -k -X POST "$IDENTITY_URL/api/v1/invitations/$INVITE_ID/accept" \
   -H "Content-Type: application/json" \
-  -d @"$ACCEPT_BODY")
+  -d @"$BODY3")
 
 echo "$ACCEPT_RESP" | python3 -c "
-import sys, json
-d = json.load(sys.stdin)
-if 'error' in d:
-    print('ACCEPT_ERROR: ' + d['error']['message'], file=sys.stderr)
-    sys.exit(1)
+import sys,json; d=json.load(sys.stdin)
+if 'error' in d: print('ACCEPT_ERROR: '+d['error']['message'],file=sys.stderr); sys.exit(1)
 print('Invitation accepted. Status:', d['data']['status'])
 "
 
-# --- 5. Verify login ---
+# --- 5. Verify login (two-step) ---
 log "Verifying login for new user..."
-python3 -c "
-import json, sys
-print(json.dumps({'email': sys.argv[1], 'password': sys.argv[2], 'clubId': sys.argv[3]}))
-" "$NEW_EMAIL" "$NEW_PASSWORD" "$CLUB_ID" > "$ADMIN_LOGIN"
 
-LOGIN_CHECK=$(curl -s -k -X POST "$IDENTITY_URL/api/v1/auth/login" \
-  -H "Content-Type: application/json" -d @"$ADMIN_LOGIN")
+python3 -c "import json,sys; print(json.dumps({'email':sys.argv[1],'password':sys.argv[2]}))" \
+  "$NEW_EMAIL" "$NEW_PASSWORD" > "$BODY1"
 
-echo "$LOGIN_CHECK" | python3 -c "
-import sys, json, base64
-d = json.load(sys.stdin)
-if 'error' in d:
-    print('LOGIN_ERROR: ' + d['error']['message'], file=sys.stderr)
-    sys.exit(1)
-token = d['data']['accessToken']
-payload = token.split('.')[1]
-payload += '=' * (4 - len(payload) % 4)
-claims = json.loads(base64.urlsafe_b64decode(payload))
+VER1=$(curl -s -k -X POST "$IDENTITY_URL/api/v1/auth/login" \
+  -H "Content-Type: application/json" -d @"$BODY1")
+
+VER_PRE_AUTH=$(echo "$VER1" | python3 -c "
+import sys,json; d=json.load(sys.stdin)
+if 'error' in d: print('LOGIN_ERROR: '+d['error']['message'],file=sys.stderr); sys.exit(1)
+print(d['data']['preAuthToken'])
+")
+
+python3 -c "import json,sys; print(json.dumps({'clubId':sys.argv[1]}))" "$CLUB_ID" > "$BODY1"
+
+VER2=$(curl -s -k -X POST "$IDENTITY_URL/api/v1/auth/select-club" \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $VER_PRE_AUTH" \
+  -d @"$BODY1")
+
+echo "$VER2" | python3 -c "
+import sys,json,base64
+d=json.load(sys.stdin)
+if 'error' in d: print('LOGIN_ERROR: '+d['error']['message'],file=sys.stderr); sys.exit(1)
+token=d['data']['accessToken']
+payload=token.split('.')[1]
+payload+='='*(4-len(payload)%4)
+claims=json.loads(base64.urlsafe_b64decode(payload))
 print()
 print('User created successfully!')
-print('  Email:       ' + '$NEW_EMAIL')
-print('  Password:    ' + '$NEW_PASSWORD')
-print('  Club:        ' + '$CLUB_ID')
-print('  User ID:     ' + claims.get('sub', ''))
-print('  Role:        ' + claims.get('role', ''))
-print('  Permissions: ' + str(claims.get('permissions', [])))
+print('  Email:       $NEW_EMAIL')
+print('  Password:    $NEW_PASSWORD')
+print('  Club:        $CLUB_ID')
+print('  User ID:     '+claims.get('sub',''))
+print('  Role:        '+claims.get('role',''))
+print('  Permissions: '+str(claims.get('permissions',[])))
 "
