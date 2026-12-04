@@ -72,6 +72,10 @@ ON CONFLICT (id) DO UPDATE SET password_hash = EXCLUDED.password_hash;
 INSERT INTO club_memberships (id, user_id, club_id, role_id, status)
 VALUES ('mem_admin', 'usr_admin', 'club_admin', 'role_global_admin', 'active')
 ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO user_profiles (id, user_id, first_name, last_name)
+VALUES ('prof_admin', 'usr_admin', 'Global', 'Admin')
+ON CONFLICT (user_id) DO NOTHING;
 "
 
 # --- 4. Identity DB: register service credentials ---

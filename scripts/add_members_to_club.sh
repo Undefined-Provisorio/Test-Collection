@@ -23,12 +23,14 @@ ADMIN_EMAIL="${ADMIN_EMAIL:-admin@shootingclub.pt}"
 ADMIN_PASSWORD="${ADMIN_PASSWORD:-Admin1234!}"
 ADMIN_CLUB="${ADMIN_CLUB:-club_admin}"
 TARGET_CLUB="${TARGET_CLUB:-club_admin}"
+TARGET_CLUB_NAME="${TARGET_CLUB_NAME:-Administração}"
 TARGET_ROLE="${TARGET_ROLE:-role_member}"
 
 # Parse optional flags
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --club)  TARGET_CLUB="$2";  shift 2 ;;
+    --club-name) TARGET_CLUB_NAME="$2"; shift 2 ;;
     --role)  TARGET_ROLE="$2";  shift 2 ;;
     --admin-club) ADMIN_CLUB="$2"; shift 2 ;;
     *) echo "Unknown arg: $1"; exit 1 ;;
@@ -100,14 +102,21 @@ STEP1=$(curl_post "$IDENTITY_URL/api/v1/auth/login" "" \
   "$(python3 -c "import json,sys; print(json.dumps({'email':sys.argv[1],'password':sys.argv[2]}))" \
   "$ADMIN_EMAIL" "$ADMIN_PASSWORD")")
 
-PRE_AUTH=$(extract "$STEP1" "preAuthToken")
-ok "Pre-auth token obtained"
+# Single-club accounts get an accessToken directly; multi-club accounts get a
+# preAuthToken and must call select-club.
+if python3 -c "import json,sys; d=json.loads(sys.argv[1]); sys.exit(0 if d.get('data',{}).get('accessToken') else 1)" "$STEP1"; then
+  ADMIN_TOKEN=$(extract "$STEP1" "accessToken")
+  ok "Admin access token obtained (single-club login)"
+else
+  PRE_AUTH=$(extract "$STEP1" "preAuthToken")
+  ok "Pre-auth token obtained"
 
-STEP2=$(curl_post "$IDENTITY_URL/api/v1/auth/select-club" "$PRE_AUTH" \
-  "$(python3 -c "import json,sys; print(json.dumps({'clubId':sys.argv[1]}))" "$ADMIN_CLUB")")
+  STEP2=$(curl_post "$IDENTITY_URL/api/v1/auth/select-club" "$PRE_AUTH" \
+    "$(python3 -c "import json,sys; print(json.dumps({'clubId':sys.argv[1]}))" "$ADMIN_CLUB")")
 
-ADMIN_TOKEN=$(extract "$STEP2" "accessToken")
-ok "Admin access token obtained"
+  ADMIN_TOKEN=$(extract "$STEP2" "accessToken")
+  ok "Admin access token obtained"
+fi
 
 # ─────────────────────────────────────────────
 # 2. Create user 1 (with NIF, no password — offline walk-in)
@@ -173,9 +182,10 @@ import json, sys
 print(json.dumps({
   'email': sys.argv[1],
   'clubId': sys.argv[2],
-  'roleId': sys.argv[3]
+  'roleId': sys.argv[3],
+  'clubName': sys.argv[4]
 }))
-" "$MEMBER1_EMAIL" "$TARGET_CLUB" "$TARGET_ROLE")")
+" "$MEMBER1_EMAIL" "$TARGET_CLUB" "$TARGET_ROLE" "$TARGET_CLUB_NAME")")
 
 INV1_ID=$(extract "$INV1" "id")
 INV1_STATUS=$(extract "$INV1" "status")
@@ -192,9 +202,10 @@ import json, sys
 print(json.dumps({
   'email': sys.argv[1],
   'clubId': sys.argv[2],
-  'roleId': sys.argv[3]
+  'roleId': sys.argv[3],
+  'clubName': sys.argv[4]
 }))
-" "$MEMBER2_EMAIL" "$TARGET_CLUB" "$TARGET_ROLE")")
+" "$MEMBER2_EMAIL" "$TARGET_CLUB" "$TARGET_ROLE" "$TARGET_CLUB_NAME")")
 
 INV2_ID=$(extract "$INV2" "id")
 INV2_STATUS=$(extract "$INV2" "status")

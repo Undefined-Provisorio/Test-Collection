@@ -1,3 +1,29 @@
-admin@shootingclub.pt Admin1234!
+Regenerated 2026-07-30 by scripts/reset_test_data.sh
+2 clubs · 6 users (3 per club) · profiles, member records and finance accounts linked.
 
-admin@ctporto.pt Porto1234!
+│ Role         │ Email                   │ Password   │ Club                       │
+├──────────────┼─────────────────────────┼────────────┼────────────────────────────┤
+│ Global admin │ admin@shootingclub.pt   │ Admin1234! │ club_admin (Administração) │
+│ Club admin   │ admin@ctgaia.pt         │ Gaia1234!  │ Clube de Tiro de Gaia      │
+│ Member       │ joao.silva@ctgaia.pt    │ Joao1234!  │ Clube de Tiro de Gaia      │
+│ Member       │ maria.santos@ctgaia.pt  │ Maria1234! │ Clube de Tiro de Gaia      │
+│ Club admin   │ admin@ctbraga.pt        │ Braga1234! │ Clube de Tiro de Braga     │
+│ Member       │ pedro.costa@ctbraga.pt  │ Pedro1234! │ Clube de Tiro de Braga     │
+│ Member       │ ana.ferreira@ctbraga.pt │ Ana1234!   │ Clube de Tiro de Braga     │
+
+Clubs:
+  Clube de Tiro de Gaia    club_53643e4e4b4649639f5268b8dff7964b
+  Clube de Tiro de Braga   club_053899344e6e49fd9689ad32e144e199
+
+Members:
+│ Email                   │ Name          │ User ID                              │ Member nº │ Account │
+├─────────────────────────┼───────────────┼──────────────────────────────────────┼───────────┼─────────┤
+│ admin@ctgaia.pt         │ Rui Almeida   │ usr_272ca79a772b49f9813916afc922335a │ 2026-001  │ 001000  │
+│ joao.silva@ctgaia.pt    │ João Silva    │ usr_bdbbc91dbbfc4d57bc6fae705d9470e4 │ 2026-002  │ 001001  │
+│ maria.santos@ctgaia.pt  │ Maria Santos  │ usr_940a2862a55942a290cf61ea6863747e │ 2026-003  │ 001002  │
+│ admin@ctbraga.pt        │ Sofia Marques │ usr_7bef013f6b7944e08727eb27c5c2e5e0 │ 2026-001  │ 001000  │
+│ pedro.costa@ctbraga.pt  │ Pedro Costa   │ usr_3a1c10126e894447abacee15bd5006d2 │ 2026-002  │ 001001  │
+│ ana.ferreira@ctbraga.pt │ Ana Ferreira  │ usr_d2ebe7cc694340adb602fe722571963f │ 2026-003  │ 001002  │
+
+Re-create this data set:
+  ./scripts/reset_test_data.sh --yes
